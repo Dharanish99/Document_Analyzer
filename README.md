@@ -1,5 +1,7 @@
 # 🚀 B2B Lead Discovery & Harvesting Engine
 
+[**Project status and implemented scope**](docs/PROJECT_STATUS.md)
+
 An enterprise-grade, platform-aware B2B Lead Discovery and Harvesting Engine. The application accepts direct company URLs or B2B directories (e.g., IndiaMART, Tradeindia, Tracxn), harvests relevant business profiles using an intelligent 3-tier search chain, deep-scrapes target websites using Playwright, extracts rich business signals, and uses Groq AI models to compute highly accurate buying intent scores.
 
 ---
