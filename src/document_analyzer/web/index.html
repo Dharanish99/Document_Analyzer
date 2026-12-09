@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Document Analyzer — Local MVP</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-alt: #0b1324;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    h1 { margin: 0 0 4px; font-size: 1.65rem; }
+    .subtitle { margin: 0; color: var(--muted); font-size: 0.95rem; }
+    .links { display: flex; gap: 10px; align-items: center; }
+    .links a {
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 0.9rem;
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 6px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 1.15rem; }
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 8px;
+      padding: 24px;
+      text-align: center;
+      background: var(--surface-alt);
+      transition: border-color 0.15s;
+    }
+    .dropzone.dragover { border-color: var(--accent); }
+    .controls {
+      margin-top: 14px;
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .option-row {
+      margin-top: 12px;
+      font-size: 0.88rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      align-items: center;
+    }
+    button {
+      background: var(--accent);
+      color: #082f49;
+      font-weight: 600;
+      border: none;
+      border-radius: 6px;
+      padding: 9px 18px;
+      cursor: pointer;
+      font-size: 0.95rem;
+    }
+    button:hover:not(:disabled) { background: var(--accent-hover); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 7px 12px;
+      font-size: 0.88rem;
+    }
+    button.danger {
+      background: transparent;
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.55);
+      padding: 6px 11px;
+      font-size: 0.85rem;
+    }
+    button.danger:hover:not(:disabled) {
+      background: rgba(239, 68, 68, 0.18);
+    }
+    select {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 0.88rem;
+    }
+    .limits {
+      margin-top: 10px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    .alert {
+      padding: 12px 14px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      font-size: 0.95rem;
+    }
+    .alert.error {
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid var(--err);
+      color: #fecaca;
+    }
+    .alert.warning {
+      background: rgba(245, 158, 11, 0.15);
+      border: 1px solid var(--warn);
+      color: #fde68a;
+    }
+    .alert.info {
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid var(--accent);
+      color: #bae6fd;
+    }
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .badge.queued, .badge.processing { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; }
+    .badge.completed { background: rgba(34, 197, 94, 0.2); color: #86efac; }
+    .badge.failed { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin: 14px 0;
+    }
+    .stat {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .stat-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; }
+    .stat-value { font-size: 1.05rem; font-weight: 600; margin-top: 2px; word-break: break-word; }
+    pre.ocr-text {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      max-height: 320px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.9rem;
+      margin: 0;
+    }
+    .debug-images {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+    .debug-images img {
+      width: 100%;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #000;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 0.8rem; text-transform: uppercase; }
+    tr.clickable { cursor: pointer; }
+    tr.clickable:hover { background: rgba(255, 255, 255, 0.04); }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Document Analyzer</h1>
+        <p class="subtitle">Local CPU Pipeline: OpenCV Preprocessing, PaddleOCR, PDF Extraction &amp; 3-Layer Classification</p>
+      </div>
+      <div class="links">
+        <a href="/docs" target="_blank" rel="noopener">API Docs</a>
+        <a href="/health" target="_blank" rel="noopener">Health JSON</a>
+      </div>
+    </header>
+
+    <section class="card">
+      <h2>1. Upload Document</h2>
+      <div id="dropzone" class="dropzone">
+        <p style="margin:0 0 8px;">Select or drag a PNG, JPG/JPEG, or PDF file (embedded-text or scanned).</p>
+        <div class="controls">
+          <input id="fileInput" type="file" accept=".png,.jpg,.jpeg,.pdf" />
+          <button id="uploadBtn" type="button">Upload &amp; Analyze</button>
+        </div>
+        <label class="option-row">
+          <input id="dedupCheckbox" type="checkbox" />
+          Reuse completed result if an identical file (SHA-256) was already processed
+        </label>
+        <div id="limitsInfo" class="limits">Loading server limits…</div>
+      </div>
+    </section>
+
+    <section id="statusCard" class="card hidden">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <h2 style="margin:0;">2. Processing &amp; Results</h2>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <span id="statusBadge" class="badge queued">queued</span>
+          <button id="deleteDocBtn" type="button" class="danger hidden">Delete</button>
+        </div>
+      </div>
+      <p id="statusMeta" class="subtitle" style="margin-top:6px;"></p>
+
+      <div id="infoBox" class="alert info hidden" style="margin-top:12px;"></div>
+      <div id="errorBox" class="alert error hidden" style="margin-top:12px;"></div>
+      <div id="warningsBox" class="alert warning hidden" style="margin-top:12px;"></div>
+
+      <div id="resultSection" class="hidden">
+        <div class="grid">
+          <div class="stat">
+            <div class="stat-label">Document Type</div>
+            <div id="resDocType" class="stat-value">—</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Confidence / Layer</div>
+            <div id="resConfMethod" class="stat-value">—</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Extraction Method</div>
+            <div id="resExtractMethod" class="stat-value">—</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Pages / OCR Blocks</div>
+            <div id="resPagesBlocks" class="stat-value">—</div>
+          </div>
+        </div>
+
+        <div id="fieldsPanel" class="hidden" style="margin-bottom:14px;">
+          <div style="margin-bottom:8px;"><strong>Extracted Structured Fields</strong></div>
+          <div id="fieldsGrid" class="grid" style="margin:0;"></div>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin:10px 0 8px;">
+          <strong>Extracted Text (<span id="resTextLen">0</span> chars)</strong>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <button id="copyBtn" type="button" class="secondary">Copy Text</button>
+            <select id="debugPageSelect" class="hidden" aria-label="PDF page"></select>
+            <button id="debugBtn" type="button" class="secondary hidden">Generate Debug Boxes</button>
+          </div>
+        </div>
+        <pre id="resText" class="ocr-text"></pre>
+
+        <div id="debugSection" class="debug-images hidden"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h2 style="margin:0;">Recent Documents</h2>
+        <button id="refreshBtn" type="button" class="secondary">Refresh</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>File</th>
+            <th>Status</th>
+            <th>Type</th>
+            <th>Method</th>
+            <th>Doc ID</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="recentBody">
+          <tr><td colspan="6" style="color:var(--muted);">No uploads yet in this workspace.</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+
+  <script>
+    const fileInput = document.getElementById("fileInput");
+    const uploadBtn = document.getElementById("uploadBtn");
+    const dedupCheckbox = document.getElementById("dedupCheckbox");
+    const dropzone = document.getElementById("dropzone");
+    const limitsInfo = document.getElementById("limitsInfo");
+    const statusCard = document.getElementById("statusCard");
+    const statusBadge = document.getElementById("statusBadge");
+    const statusMeta = document.getElementById("statusMeta");
+    const deleteDocBtn = document.getElementById("deleteDocBtn");
+    const infoBox = document.getElementById("infoBox");
+    const errorBox = document.getElementById("errorBox");
+    const warningsBox = document.getElementById("warningsBox");
+    const resultSection = document.getElementById("resultSection");
+    const resDocType = document.getElementById("resDocType");
+    const resConfMethod = document.getElementById("resConfMethod");
+    const resExtractMethod = document.getElementById("resExtractMethod");
+    const resPagesBlocks = document.getElementById("resPagesBlocks");
+    const fieldsPanel = document.getElementById("fieldsPanel");
+    const fieldsGrid = document.getElementById("fieldsGrid");
+    const resTextLen = document.getElementById("resTextLen");
+    const resText = document.getElementById("resText");
+    const copyBtn = document.getElementById("copyBtn");
+    const debugPageSelect = document.getElementById("debugPageSelect");
+    const debugBtn = document.getElementById("debugBtn");
+    const debugSection = document.getElementById("debugSection");
+    const recentBody = document.getElementById("recentBody");
+    const refreshBtn = document.getElementById("refreshBtn");
+
+    let activeDocId = null;
+    let activeExt = null;
+    let pollTimer = null;
+
+    function clearPoll() {
+      if (pollTimer) {
+        clearTimeout(pollTimer);
+        pollTimer = null;
+      }
+    }
+
+    function showError(msg) {
+      statusCard.classList.remove("hidden");
+      errorBox.textContent = msg;
+      errorBox.classList.remove("hidden");
+    }
+
+    function showInfo(msg) {
+      infoBox.textContent = msg;
+      infoBox.classList.remove("hidden");
+    }
+
+    function resetResultView() {
+      infoBox.classList.add("hidden");
+      infoBox.textContent = "";
+      errorBox.classList.add("hidden");
+      errorBox.textContent = "";
+      warningsBox.classList.add("hidden");
+      warningsBox.textContent = "";
+      resultSection.classList.add("hidden");
+      fieldsPanel.classList.add("hidden");
+      fieldsGrid.innerHTML = "";
+      debugPageSelect.classList.add("hidden");
+      debugPageSelect.innerHTML = "";
+      debugBtn.classList.add("hidden");
+      debugSection.classList.add("hidden");
+      debugSection.innerHTML = "";
+      deleteDocBtn.classList.add("hidden");
+    }
+
+    async function loadHealth() {
+      try {
+        const res = await fetch("/health");
+        if (!res.ok) return;
+        const data = await res.json();
+        const l = data.limits;
+        const mb = (l.max_upload_bytes / (1024 * 1024)).toFixed(1);
+        const mlState = data.classifier.available ? "ML + Fallback" : "Embedding + Rule Fallback";
+        limitsInfo.textContent =
+          `Allowed: ${l.allowed_extensions.join(", ")} | Max size: ${mb} MB | ` +
+          `Max PDF pages: ${l.max_pdf_pages} | Worker: ${l.execution_mode} | Classifier: ${mlState}`;
+      } catch (_) {
+        limitsInfo.textContent = "Server reachable.";
+      }
+    }
+
+    async function deleteDocById(docId) {
+      const res = await fetch(`/documents/${encodeURIComponent(docId)}`, { method: "DELETE" });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        showError(err.detail || "Delete failed.");
+        return;
+      }
+      if (activeDocId === docId) {
+        clearPoll();
+        activeDocId = null;
+        statusCard.classList.add("hidden");
+      }
+      await loadRecent();
+    }
+
+    async function loadRecent() {
+      try {
+        const res = await fetch("/documents?limit=15");
+        if (!res.ok) return;
+        const data = await res.json();
+        const docs = data.documents || [];
+        if (docs.length === 0) {
+          recentBody.innerHTML = `<tr><td colspan="6" style="color:var(--muted);">No uploads yet in this workspace.</td></tr>`;
+          return;
+        }
+        recentBody.innerHTML = "";
+        for (const doc of docs) {
+          const tr = document.createElement("tr");
+          tr.className = "clickable";
+          const cls = doc.classification || {};
+          const docType = doc.status === "failed" ? "FAILED" : (cls.doc_type || "—");
+          const method = cls.method || (doc.extraction && doc.extraction.method) || "—";
+
+          const tdFile = document.createElement("td");
+          tdFile.textContent = doc.filename || doc.doc_id;
+          const tdStatus = document.createElement("td");
+          const span = document.createElement("span");
+          span.className = `badge ${doc.status}`;
+          span.textContent = doc.status;
+          tdStatus.appendChild(span);
+          const tdType = document.createElement("td");
+          tdType.textContent = docType;
+          const tdMethod = document.createElement("td");
+          tdMethod.textContent = method;
+          const tdId = document.createElement("td");
+          tdId.textContent = doc.doc_id.slice(0, 8) + "…";
+          const tdAction = document.createElement("td");
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "danger";
+          delBtn.textContent = "Delete";
+          delBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            deleteDocById(doc.doc_id);
+          });
+          tdAction.appendChild(delBtn);
+
+          tr.append(tdFile, tdStatus, tdType, tdMethod, tdId, tdAction);
+          tr.addEventListener("click", () => inspectDoc(doc.doc_id));
+          recentBody.appendChild(tr);
+        }
+      } catch (_) {}
+    }
+
+    async function inspectDoc(docId) {
+      clearPoll();
+      activeDocId = docId;
+      resetResultView();
+      statusCard.classList.remove("hidden");
+      deleteDocBtn.classList.remove("hidden");
+      await pollStatus(docId);
+    }
+
+    async function pollStatus(docId) {
+      if (docId !== activeDocId) return;
+      try {
+        const res = await fetch(`/status/${encodeURIComponent(docId)}`);
+        const job = await res.json();
+        if (!res.ok) {
+          showError(job.detail || "Unable to fetch status.");
+          return;
+        }
+
+        statusBadge.className = `badge ${job.status}`;
+        statusBadge.textContent = job.status;
+        statusMeta.textContent = `doc_id: ${job.doc_id} | file: ${job.filename} | stage: ${job.stage}`;
+        deleteDocBtn.classList.remove("hidden");
+
+        if (job.status === "queued" || job.status === "processing") {
+          pollTimer = setTimeout(() => pollStatus(docId), 400);
+          return;
+        }
+
+        await fetchResult(docId);
+        await loadRecent();
+      } catch (err) {
+        showError(`Status check failed: ${err.message}`);
+      }
+    }
+
+    function renderFields(fields) {
+      fieldsGrid.innerHTML = "";
+      const entries = Object.entries(fields || {});
+      if (entries.length === 0) {
+        fieldsPanel.classList.add("hidden");
+        return;
+      }
+      for (const [key, val] of entries) {
+        const card = document.createElement("div");
+        card.className = "stat";
+        const lbl = document.createElement("div");
+        lbl.className = "stat-label";
+        lbl.textContent = key.replace(/_/g, " ");
+        const v = document.createElement("div");
+        v.className = "stat-value";
+        v.textContent = String(val);
+        card.append(lbl, v);
+        fieldsGrid.appendChild(card);
+      }
+      fieldsPanel.classList.remove("hidden");
+    }
+
+    async function fetchResult(docId) {
+      const res = await fetch(`/result/${encodeURIComponent(docId)}`);
+      const data = await res.json();
+
+      if (res.status === 422 || data.status === "failed") {
+        showError(data.error || "Document processing failed.");
+        return;
+      }
+      if (!res.ok) {
+        showError(data.detail || "Failed to load result.");
+        return;
+      }
+
+      activeExt = data.ext;
+
+      if (data.warnings && data.warnings.length > 0) {
+        warningsBox.textContent = data.warnings.join(" | ");
+        warningsBox.classList.remove("hidden");
+      }
+
+      const cls = data.classification || {};
+      const ext = data.extraction || {};
+      resDocType.textContent = cls.doc_type || "UNKNOWN";
+      resConfMethod.textContent = `${((cls.confidence || 0) * 100).toFixed(1)}% (${cls.method || "unknown"})`;
+      resExtractMethod.textContent = ext.method || "—";
+      const confNote = ext.confidence_mean !== null && ext.confidence_mean !== undefined
+        ? ` | conf ${Number(ext.confidence_mean).toFixed(2)}`
+        : "";
+      resPagesBlocks.textContent = `${ext.pages_processed ?? 1}/${ext.pages_total ?? 1} pages | ${ext.block_count ?? 0} blocks${confNote}`;
+      resTextLen.textContent = String(data.text_length ?? 0);
+      resText.textContent = data.text || "(empty text)";
+      renderFields(data.fields);
+      resultSection.classList.remove("hidden");
+
+      if (data.debug_urls && data.debug_urls.run_paddle_debug) {
+        debugBtn.classList.remove("hidden");
+        if (data.ext === "pdf" && (ext.pages_processed || 1) >= 1) {
+          debugPageSelect.innerHTML = "";
+          const pageCount = ext.pages_processed || 1;
+          for (let p = 1; p <= pageCount; p += 1) {
+            const opt = document.createElement("option");
+            opt.value = String(p);
+            opt.textContent = `Page ${p}`;
+            debugPageSelect.appendChild(opt);
+          }
+          debugPageSelect.classList.remove("hidden");
+        }
+      }
+      if (data.debug_urls && (data.debug_urls.cleaned_image || data.debug_urls.bounding_boxes)) {
+        renderDebugImages(data.debug_urls);
+      }
+    }
+
+    function renderDebugImages(urls) {
+      debugSection.innerHTML = "";
+      const items = [
+        { url: urls.cleaned_image, label: "Preprocessed Grayscale", alt: "Cleaned grayscale image" },
+        { url: urls.bounding_boxes, label: "PaddleOCR Bounding Boxes", alt: "PaddleOCR bounding boxes" },
+      ];
+      for (const item of items) {
+        if (!item.url) continue;
+        const wrap = document.createElement("div");
+        const title = document.createElement("div");
+        title.className = "stat-label";
+        title.style.marginBottom = "6px";
+        title.textContent = item.label;
+        const img = document.createElement("img");
+        const sep = item.url.includes("?") ? "&" : "?";
+        img.src = `${item.url}${sep}t=${Date.now()}`;
+        img.alt = item.alt;
+        wrap.append(title, img);
+        debugSection.appendChild(wrap);
+      }
+      if (debugSection.children.length > 0) {
+        debugSection.classList.remove("hidden");
+      }
+    }
+
+    async function handleUpload(file) {
+      if (!file) {
+        showError("Please choose a file to upload.");
+        return;
+      }
+      clearPoll();
+      resetResultView();
+      statusCard.classList.remove("hidden");
+      statusBadge.className = "badge queued";
+      statusBadge.textContent = "uploading";
+      statusMeta.textContent = `Uploading ${file.name} (${file.size.toLocaleString()} bytes)…`;
+      uploadBtn.disabled = true;
+
+      try {
+        const formData = new FormData();
+        formData.append("file", file);
+        const query = dedupCheckbox.checked ? "?deduplicate=true" : "";
+        const res = await fetch(`/upload${query}`, { method: "POST", body: formData });
+        const data = await res.json();
+        if (!res.ok) {
+          statusBadge.className = "badge failed";
+          statusBadge.textContent = "rejected";
+          showError(data.detail || `Upload failed with HTTP ${res.status}.`);
+          return;
+        }
+        activeDocId = data.doc_id;
+        deleteDocBtn.classList.remove("hidden");
+        if (data.deduplicated) {
+          showInfo(`Matched existing completed document (${data.doc_id}) via SHA-256 deduplication.`);
+        }
+        statusBadge.className = "badge queued";
+        statusBadge.textContent = "queued";
+        statusMeta.textContent = `doc_id: ${data.doc_id} | file: ${data.filename}`;
+        await pollStatus(data.doc_id);
+      } catch (err) {
+        statusBadge.className = "badge failed";
+        statusBadge.textContent = "error";
+        showError(`Upload request failed: ${err.message}`);
+      } finally {
+        uploadBtn.disabled = false;
+      }
+    }
+
+    uploadBtn.addEventListener("click", () => handleUpload(fileInput.files[0]));
+    refreshBtn.addEventListener("click", loadRecent);
+    deleteDocBtn.addEventListener("click", () => activeDocId && deleteDocById(activeDocId));
+
+    copyBtn.addEventListener("click", async () => {
+      if (!resText.textContent) return;
+      try {
+        await navigator.clipboard.writeText(resText.textContent);
+        copyBtn.textContent = "Copied!";
+        setTimeout(() => { copyBtn.textContent = "Copy Text"; }, 1200);
+      } catch (_) {}
+    });
+
+    debugBtn.addEventListener("click", async () => {
+      if (!activeDocId) return;
+      debugBtn.disabled = true;
+      debugBtn.textContent = "Running Debug OCR…";
+      const pageParam = activeExt === "pdf" && debugPageSelect.value ? `?page=${encodeURIComponent(debugPageSelect.value)}` : "";
+      try {
+        const res = await fetch(`/ocr/paddle_debug/${encodeURIComponent(activeDocId)}${pageParam}`);
+        const data = await res.json();
+        if (!res.ok) {
+          showError(data.detail || "Debug OCR failed.");
+          return;
+        }
+        renderDebugImages({
+          cleaned_image: `/debug/${encodeURIComponent(activeDocId)}/cleaned${pageParam}`,
+          bounding_boxes: data.debug_image_url,
+        });
+      } catch (err) {
+        showError(`Debug OCR request failed: ${err.message}`);
+      } finally {
+        debugBtn.disabled = false;
+        debugBtn.textContent = "Generate Debug Boxes";
+      }
+    });
+
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      const file = e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) {
+        fileInput.files = e.dataTransfer.files;
+        handleUpload(file);
+      }
+    });
+
+    loadHealth();
+    loadRecent();
+  </script>
+</body>
+</html>
