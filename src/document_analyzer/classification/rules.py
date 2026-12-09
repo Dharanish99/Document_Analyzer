@@ -1,18 +1,8 @@
 """
-rule_classifier.py — Keyword-based document type classification.
-
-Supported types:
-  AADHAAR, PAN, MARKSHEET, UTILITY_BILL, CERTIFICATE, UNKNOWN
-
-Logic: case-insensitive keyword matching against extracted OCR text.
-Confidence = (keyword hits) / (total keywords for that type).
-Returns the highest-confidence match if confidence > 0.4.
+rules.py — Keyword-based document type classification fallback (Layer 3).
 """
 
-
-# ---------------------------------------------------------------------------
-# Keyword dictionaries per document type
-# ---------------------------------------------------------------------------
+import re
 
 _KEYWORD_MAP: dict[str, list[str]] = {
     "AADHAAR": [
@@ -56,32 +46,27 @@ _KEYWORD_MAP: dict[str, list[str]] = {
     ],
 }
 
-# Minimum confidence to accept a rule-based classification
+_WORD_BOUNDARY_KEYWORDS = {"pan", "vid"}
 _MIN_CONFIDENCE = 0.4
 
 
-# ---------------------------------------------------------------------------
-# Public API
-# ---------------------------------------------------------------------------
+def _keyword_matches(keyword: str, text_lower: str) -> bool:
+    if keyword in _WORD_BOUNDARY_KEYWORDS:
+        return re.search(rf"\b{re.escape(keyword)}\b", text_lower) is not None
+    return keyword in text_lower
+
 
 def classify_by_rules(text: str) -> tuple[str, float]:
-    """
-    Classify document text using keyword matching.
-
-    Returns (doc_type, confidence).
-    confidence = hits / total_keywords_for_type.
-    If no type exceeds _MIN_CONFIDENCE, returns ("UNKNOWN", 0.0).
-    """
+    """Classify document text using keyword matching."""
     if not text or not text.strip():
         return ("UNKNOWN", 0.0)
 
     text_lower = text.lower()
-
     best_type = "UNKNOWN"
     best_confidence = 0.0
 
     for doc_type, keywords in _KEYWORD_MAP.items():
-        hits = sum(1 for kw in keywords if kw in text_lower)
+        hits = sum(1 for kw in keywords if _keyword_matches(kw, text_lower))
         confidence = hits / len(keywords) if keywords else 0.0
 
         if confidence > best_confidence:
