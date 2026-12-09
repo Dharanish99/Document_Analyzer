@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68.0.0,<81.0.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "document-analyzer"
+version = "0.2.0"
+description = "CPU-only document intelligence pipeline with FastAPI, OpenCV, PaddleOCR, PDF extraction, and 3-layer classification."
+readme = "README.md"
+requires-python = ">=3.10,<3.13"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+markers = [
+    "ocr_smoke: real CPU PaddleOCR smoke test (runs real inference; slower on first model download)",
+]

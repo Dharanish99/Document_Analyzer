@@ -1,37 +1,60 @@
-# Python Virtual Environment
-venv/
-env/
-.env
-.venv
+# Python Virtual Environments
+/.venv/
+/venv/
+/env/
+/ENV/
+
+# Python Bytecode & Packaging Artifacts
 __pycache__/
 *.py[cod]
 *$py.class
+*.egg-info/
+.eggs/
+/build/
+/dist/
+pip-wheel-metadata/
 
-# IDE and OS Files
-.vscode/
-.idea/
-.DS_Store
-Thumbs.db
+# Environment & Secret Files (allow .env.example)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
 
-# Project Storage (Data files)
-storage/
-!storage/.gitkeep
-
-# Models (except instructions on how to get them)
-classifier/model/*.pkl
-!classifier/model/.gitkeep
-
-# Logs and Temp Files
+# Runtime Storage, Databases & Logs (root runtime folder only)
+/storage/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
 *.log
 docid_tmp.txt
+
+# Trained Classifier / Model Weights
+*.pkl
+*.joblib
+*.onnx
+*.tar
+src/document_analyzer/classification/models/*.pkl
+!src/document_analyzer/classification/models/.gitkeep
+
+# Testing & Coverage Outputs
 .pytest_cache/
+.coverage
 coverage.xml
 htmlcov/
 
-# Images and Documents
+# Uploaded / Generated Sample Media & Documents
 *.png
 *.jpg
 *.jpeg
 *.pdf
-*.docx
 *.doc
+*.docx
+
+# IDE & OS Files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
